@@ -13,6 +13,8 @@ import { adminPage, helpPage } from "./admin.js";
 
 import { bell, alertsPage } from "./notify.js";
 
+import { legalPage } from "./legal.js";
+
 const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const app = document.getElementById("app");
 const nav = document.getElementById("nav");
@@ -152,7 +154,7 @@ async function render() {
   try {
     if (recovering) return reset();
     if (page === "terms" || page === "privacy")
-      return void (app.innerHTML = `<main><h1>${page === "terms" ? "Terms and conditions" : "Privacy policy"}</h1><p>Not yet published. This text needs legal review before launch.</p></main>`);
+      return legalPage(app, page);
     if (page.startsWith("store/")) {
       await publicStore(app, db, page.slice(6));
       const main = app.querySelector("main");
