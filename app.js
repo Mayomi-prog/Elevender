@@ -186,6 +186,8 @@ async function render() {
       if (!user || !roles.includes("merchant") || profile.status !== "active") return go("roles");
       return await manage(app, db, user);
     }
+    if (user && (page === "signup" || page === "login"))
+      return location.replace(roles.includes("merchant") ? "#merchant" : roles.includes("shopper") ? "#shopper" : "#roles");
     if (page === "signup") return await signup();
     if (page === "login") return login();
     if (["roles", "merchant", "shopper"].includes(page)) {
