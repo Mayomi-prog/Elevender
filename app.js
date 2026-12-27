@@ -9,6 +9,8 @@ import { cartButtons, cartPage, ordersPage } from "./orders.js";
 
 import { expiryNotice, subscriptionPage, billingAdmin } from "./billing.js";
 
+import { adminPage, helpPage } from "./admin.js";
+
 const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const app = document.getElementById("app");
 const nav = document.getElementById("nav");
@@ -140,7 +142,7 @@ function dashboard(role) {
 async function render() {
   const page = location.hash.slice(1);
   nav.innerHTML = `<a href="#explore">Explore</a><a href="#cart">Cart</a>` + (user
-    ? `<a href="#home">Home</a>${roles.some(r => r === "super_admin" || r === "finance_admin") ? `<a href="#billing">Billing</a>` : ""}<a href="#roles">Sell or shop</a><button class="btn alt" id="out">Log out</button>`
+    ? `<a href="#home">Home</a><a href="#help">Help</a>${roles.some(r => ["super_admin", "platform_admin", "moderator", "merchant_support"].includes(r)) ? `<a href="#admin">Admin</a>` : ""}${roles.some(r => r === "super_admin" || r === "finance_admin") ? `<a href="#billing">Billing</a>` : ""}<a href="#roles">Sell or shop</a><button class="btn alt" id="out">Log out</button>`
     : `<a href="#login">Log in</a><a class="btn" href="#signup">Sign up</a>`);
   const out = document.getElementById("out");
   if (out) out.onclick = async () => { await db.auth.signOut(); await load(null); go("home"); };
@@ -160,6 +162,10 @@ async function render() {
     if (page === "subscription" || page === "billing") {
       if (!user || profile.status !== "active") return go("login");
       return await (page === "billing" ? billingAdmin(app, db) : subscriptionPage(app, db, user));
+    }
+    if (page === "admin" || page === "help") {
+      if (!user) return go("login");
+      return await (page === "admin" ? adminPage(app, db, roles) : helpPage(app, db, user));
     }
     if (page === "cart") return await cartPage(app, db, user, profile);
     if (page === "orders" || page === "sales") {
