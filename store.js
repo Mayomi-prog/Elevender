@@ -3,6 +3,17 @@ const ok = ({ data, error }) => { if (error) throw error; return data; };
 const url = (db, p) => p ? db.storage.from("store-images").getPublicUrl(p).data.publicUrl : "";
 document.head.insertAdjacentHTML("beforeend", "<style>textarea{width:100%;font:inherit;padding:11px;border:1px solid #cbd3e1;border-radius:8px}.cover{width:100%;height:160px;object-fit:cover;border-radius:12px}.pic{width:80px;height:80px;object-fit:cover;border-radius:12px}</style>");
 
+export async function shrink(file) {
+  const img = await createImageBitmap(file);
+  const scale = Math.min(1, 1280 / Math.max(img.width, img.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+  const x = c.getContext("2d");
+  x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+  x.drawImage(img, 0, 0, c.width, c.height);
+  return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error("Could not read that photo.")), "image/jpeg", 0.82));
+}
+
 export async function storeForm(el, db, user) {
   const s = ok(await db.from("stores").select("*").eq("owner_id", user.id).maybeSingle()) || {};
   const cats = ok(await db.from("categories").select("id,name").order("id"));
@@ -10,7 +21,7 @@ export async function storeForm(el, db, user) {
   const input = (label, n, extra = "maxlength=200") => `<label>${label}<input name="${n}" value="${esc(s[n])}" ${extra}></label>`;
   const area = (label, n) => `<label>${label}<textarea name="${n}" rows="3" maxlength="1000">${esc(s[n])}</textarea></label>`;
   const select = (label, n, list, key) => `<label>${label}<select name="${n}">${list.map(o => `<option value="${esc(o[key])}" ${o[key] == s[n] ? "selected" : ""}>${esc(o.name)}</option>`).join("")}</select></label>`;
-  const file = (label, n) => `<label>${label} (JPG, PNG or WebP, under 2 MB)<input type="file" name="${n}" accept="image/jpeg,image/png,image/webp"></label>`;
+  const file = (label, n) => `<label>${label} (JPG, PNG or WebP)<input type="file" name="${n}" accept="image/jpeg,image/png,image/webp"></label>`;
   el.innerHTML = `<h2>My store</h2>
     <p>${s.suspended ? "Your store is suspended." : s.published ? `Live: <a href="#store/${esc(s.slug)}">view your store</a>` : "Not published yet. Save a draft and continue any time."}</p>
     <form>${input("Store name", "name", "required minlength=2 maxlength=80")}${area("Business description", "description")}
@@ -38,7 +49,7 @@ export async function storeForm(el, db, user) {
         const f = data.get(n);
         if (!f?.size) continue;
         const path = `${user.id}/${n}-${Date.now()}`;
-        ok(await db.storage.from("store-images").upload(path, f, { contentType: f.type }));
+        ok(await db.storage.from("store-images").upload(path, await shrink(f), { contentType: "image/jpeg" }));
         row[n + "_path"] = path;
       }
       if (s.id) ok(await db.from("stores").update(row).eq("id", s.id));

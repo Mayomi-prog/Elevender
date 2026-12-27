@@ -1,3 +1,5 @@
+import { shrink } from "./store.js";
+
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const ok = ({ data, error }) => { if (error) throw error; return data; };
 const SEL = "*, stores!inner(slug,name,published,suspended,country_code,delivery_areas,delivery_fee,delivery_time,countries(currency))";
@@ -27,7 +29,7 @@ export async function manage(el, db, user) {
       ${input("Promotional price (optional)", "sale_price", "type=number min=0.01 step=0.01")}
       ${input("Stock quantity", "stock", "required type=number min=0 step=1")}
       ${input("Variations, separated by commas (size, colour, model)", "variations", "maxlength=300")}
-      <label>Photos (up to 5, under 2 MB each${p.id ? "; choosing new ones replaces the old" : ""})<input type="file" name="photos" multiple accept="image/jpeg,image/png,image/webp"></label>
+      <label>Photos (up to 5${p.id ? "; choosing new ones replaces the old" : ""})<input type="file" name="photos" multiple accept="image/jpeg,image/png,image/webp"></label>
       <label>Availability<select name="available">${options([{ id: true, name: "Available" }, { id: false, name: "Unavailable (hidden)" }], p.available ?? true)}</select></label>
       <button class="btn">Save product</button> <button type="button" class="btn alt" id="clear">Clear</button><p class="msg" role="status"></p>`;
     form.querySelector("#clear").onclick = () => edit();
@@ -45,7 +47,7 @@ export async function manage(el, db, user) {
           row.images = [];
           for (const f of files) {
             const path = `${user.id}/p-${crypto.randomUUID()}`;
-            ok(await db.storage.from("store-images").upload(path, f, { contentType: f.type }));
+            ok(await db.storage.from("store-images").upload(path, await shrink(f), { contentType: "image/jpeg" }));
             row.images.push(path);
           }
         }
