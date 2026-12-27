@@ -5,6 +5,8 @@ import { storeForm, storeList, publicStore } from "./store.js";
 
 import { manage, explore, storeProducts, productPage } from "./products.js";
 
+import { cartButtons, cartPage, ordersPage } from "./orders.js";
+
 const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const app = document.getElementById("app");
 const nav = document.getElementById("nav");
@@ -126,7 +128,7 @@ function dashboard(role) {
   const label = other === "shopper" ? "Switch to Shopping" : roles.includes("merchant") ? "Switch to Merchant Dashboard" : "Become a Merchant";
   app.innerHTML = `<main><h1>${role === "merchant" ? "Merchant" : "Shopper"} dashboard</h1>
     <div class="card"><p>Welcome, ${esc(profile.full_name)}.</p>
-    <button class="btn" id="switch">${label}</button><p class="msg" role="status"></p></div><p><a class="btn" href="#${role === "merchant" ? "products" : "explore"}">${role === "merchant" ? "My products" : "Explore products"}</a></p><div id="area">Loading…</div></main>`;
+    <button class="btn" id="switch">${label}</button><p class="msg" role="status"></p></div><p><a class="btn" href="#${role === "merchant" ? "products" : "explore"}">${role === "merchant" ? "My products" : "Explore products"}</a> <a class="btn alt" href="#${role === "merchant" ? "sales" : "orders"}">${role === "merchant" ? "Orders received" : "My orders"}</a></p><div id="area">Loading…</div></main>`;
   const area = app.querySelector("#area");
   (role === "merchant" ? storeForm(area, db, user) : storeList(area, db)).catch(e => area.textContent = e.message);
   app.querySelector("#switch").onclick = () => choose(other).catch(e => say(e.message));
@@ -134,7 +136,7 @@ function dashboard(role) {
 
 async function render() {
   const page = location.hash.slice(1);
-  nav.innerHTML = `<a href="#explore">Explore</a>` + (user
+  nav.innerHTML = `<a href="#explore">Explore</a><a href="#cart">Cart</a>` + (user
     ? `<a href="#home">Home</a><a href="#roles">Sell or shop</a><button class="btn alt" id="out">Log out</button>`
     : `<a href="#login">Log in</a><a class="btn" href="#signup">Sign up</a>`);
   const out = document.getElementById("out");
@@ -148,7 +150,15 @@ async function render() {
       const main = app.querySelector("main");
       return await storeProducts(main, db, page.slice(6));
     }
-    if (page.startsWith("product/")) return await productPage(app, db, page.slice(8));
+    if (page.startsWith("product/")) {
+      await productPage(app, db, page.slice(8));
+      return await cartButtons(app.querySelector("main"), db, page.slice(8));
+    }
+    if (page === "cart") return await cartPage(app, db, user, profile);
+    if (page === "orders" || page === "sales") {
+      if (!user) return go("login");
+      return await ordersPage(app, db, user, page === "sales");
+    }
     if (page === "explore") return await explore(app, db);
     if (page === "products") {
       if (!user || !roles.includes("merchant") || profile.status !== "active") return go("roles");
