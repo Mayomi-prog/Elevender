@@ -15,6 +15,8 @@ import { bell, alertsPage } from "./notify.js";
 
 import { legalPage } from "./legal.js";
 
+import { reviews } from "./reviews.js";
+
 const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const app = document.getElementById("app");
 const nav = document.getElementById("nav");
@@ -164,7 +166,9 @@ async function render() {
     }
     if (page.startsWith("product/")) {
       await productPage(app, db, page.slice(8));
-      return await cartButtons(app.querySelector("main"), db, page.slice(8));
+      const main = app.querySelector("main");
+      await cartButtons(main, db, page.slice(8));
+      return await reviews(main, db, page.slice(8), user, roles);
     }
     if (page === "subscription" || page === "billing") {
       if (!user || profile.status !== "active") return go("login");
