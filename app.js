@@ -1,6 +1,8 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, CONTACT_EMAIL } from "./config.js";
 
+import { storeForm, storeList, publicStore } from "./store.js";
+
 const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const app = document.getElementById("app");
 const nav = document.getElementById("nav");
@@ -50,20 +52,21 @@ async function landing() {
   <section class="hero"><h1>Elevate your <span>business.</span></h1>
     <p>Open your own shop on Elevender without building a website, or discover merchants and order from them directly.</p>
     <nav><button class="btn" data-start="merchant">Start Selling</button><button class="btn alt" data-start="shopper">Start Shopping</button></nav>
-    <div class="address"><label>See your shop’s address<input id="shop" placeholder="Type your shop name"></label><output id="url">${esc(location.host)}/store/your-shop</output></div>
+    <div class="address"><label>See your shop’s address<input id="shop" placeholder="Type your shop name"></label><output id="url">${esc(location.host)}/#store/your-shop</output></div>
   </section>
   <section><h2>How it works</h2><ol><li>Create one account.</li><li>Choose to sell or shop. You can do both.</li><li>Merchants list products; shoppers order and pay the merchant directly.</li></ol>
     <div class="grid"><div class="card"><h3>For merchants</h3><p>Your own store page, your prices, and your own delivery terms.</p></div>
     <div class="card"><h3>For shoppers</h3><p>See delivery fees and times before ordering, and deal with the merchant directly.</p></div></div></section>
   <section><h2>Popular categories</h2><ul class="tags">${cats.map(c => `<li>${esc(c.name)}</li>`).join("")}</ul>
-    <h2>Featured stores</h2><p>No stores are featured yet. Yours could be among the first.</p>
+    <h2>New stores</h2><div id="stores"></div>
     <h2>Questions</h2>
     <details><summary>Does Elevender deliver orders?</summary><p>No. Each merchant arranges their own delivery.</p></details>
     <details><summary>Who receives my payment?</summary><p>The merchant. Elevender does not collect purchase money.</p></details>
     <details><summary>Can one account sell and shop?</summary><p>Yes. Switch at any time without logging out.</p></details></section>`;
+  storeList(app.querySelector("#stores"), db).catch(console.error);
   app.querySelector("#shop").oninput = e => {
     const slug = e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    app.querySelector("#url").textContent = `${location.host}/store/${slug || "your-shop"}`;
+    app.querySelector("#url").textContent = `${location.host}/#store/${slug || "your-shop"}`;
   };
   app.querySelectorAll("[data-start]").forEach(b => b.onclick = () =>
     user ? choose(b.dataset.start).catch(e => alert(e.message)) : go("signup"));
@@ -121,8 +124,9 @@ function dashboard(role) {
   const label = other === "shopper" ? "Switch to Shopping" : roles.includes("merchant") ? "Switch to Merchant Dashboard" : "Become a Merchant";
   app.innerHTML = `<main><h1>${role === "merchant" ? "Merchant" : "Shopper"} dashboard</h1>
     <div class="card"><p>Welcome, ${esc(profile.full_name)}.</p>
-    <p>${role === "merchant" ? "Store setup" : "Shopping"} arrives in Phase 2.</p>
-    <button class="btn" id="switch">${label}</button><p class="msg" role="status"></p></div></main>`;
+    <button class="btn" id="switch">${label}</button><p class="msg" role="status"></p></div><div id="area">Loading…</div></main>`;
+  const area = app.querySelector("#area");
+  (role === "merchant" ? storeForm(area, db, user) : storeList(area, db)).catch(e => area.textContent = e.message);
   app.querySelector("#switch").onclick = () => choose(other).catch(e => say(e.message));
 }
 
@@ -137,6 +141,7 @@ async function render() {
     if (recovering) return reset();
     if (page === "terms" || page === "privacy")
       return void (app.innerHTML = `<main><h1>${page === "terms" ? "Terms and conditions" : "Privacy policy"}</h1><p>Not yet published. This text needs legal review before launch.</p></main>`);
+    if (page.startsWith("store/")) return await publicStore(app, db, page.slice(6));
     if (page === "signup") return await signup();
     if (page === "login") return login();
     if (["roles", "merchant", "shopper"].includes(page)) {
