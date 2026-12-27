@@ -91,9 +91,11 @@ async function signup() {
     `<label>Country<select name="country_code">${countries.map(c => `<option value="${esc(c.code)}">${esc(c.name)} (${esc(c.dial_code)})</option>`).join("")}</select></label>` +
     field("Phone, with country code", "phone", "tel", 'pattern="\\+[0-9 ]{8,18}" placeholder="+211 …"') +
     field("Password (10 characters or more)", "password", "password", "minlength=10") +
-    field("Confirm password", "confirm", "password", "minlength=10"),
+    field("Confirm password", "confirm", "password", "minlength=10") +
+    `<label><input type="checkbox" name="accept" required style="width:auto"> I accept the <a href="#terms" target="_blank">Terms</a> and <a href="#privacy" target="_blank">Privacy Policy</a></label>`,
     "Create account", `<a href="#login">I already have an account</a>`);
-  onSubmit(async ({ email, password, confirm, ...data }) => {
+  onSubmit(async ({ email, password, confirm, accept, ...data }) => {
+    data.accepted_terms_at = new Date().toISOString();
     if (password !== confirm) throw new Error("The passwords do not match.");
     check(await db.auth.signUp({ email, password, options: { data, emailRedirectTo: location.origin + location.pathname } }));
     say("Check your email and open the link to activate your account.");
