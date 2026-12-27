@@ -11,6 +11,8 @@ import { expiryNotice, subscriptionPage, billingAdmin } from "./billing.js";
 
 import { adminPage, helpPage } from "./admin.js";
 
+import { bell, alertsPage } from "./notify.js";
+
 const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const app = document.getElementById("app");
 const nav = document.getElementById("nav");
@@ -144,6 +146,7 @@ async function render() {
   nav.innerHTML = `<a href="#explore">Explore</a><a href="#cart">Cart</a>` + (user
     ? `<a href="#home">Home</a><a href="#help">Help</a>${roles.some(r => ["super_admin", "platform_admin", "moderator", "merchant_support"].includes(r)) ? `<a href="#admin">Admin</a>` : ""}${roles.some(r => r === "super_admin" || r === "finance_admin") ? `<a href="#billing">Billing</a>` : ""}<a href="#roles">Sell or shop</a><button class="btn alt" id="out">Log out</button>`
     : `<a href="#login">Log in</a><a class="btn" href="#signup">Sign up</a>`);
+  if (user) bell(nav, db).catch(console.error);
   const out = document.getElementById("out");
   if (out) out.onclick = async () => { await db.auth.signOut(); await load(null); go("home"); };
   try {
@@ -166,6 +169,10 @@ async function render() {
     if (page === "admin" || page === "help") {
       if (!user) return go("login");
       return await (page === "admin" ? adminPage(app, db, roles) : helpPage(app, db, user));
+    }
+    if (page === "alerts") {
+      if (!user) return go("login");
+      return await alertsPage(app, db);
     }
     if (page === "cart") return await cartPage(app, db, user, profile);
     if (page === "orders" || page === "sales") {

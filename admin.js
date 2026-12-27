@@ -1,5 +1,6 @@
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const ok = ({ data, error }) => { if (error) throw error; return data; };
+let mail = "";
 const TABS = ["overview", "users", "stores", "products", "orders", "tickets", "categories", "countries", "log"];
 const LABEL = { users: ["Suspend", "Reactivate"], stores: ["Suspend", "Reactivate"], products: ["Remove", "Restore"], categories: ["Disable", "Enable"], countries: ["Disable", "Enable"], tickets: ["Reply and resolve", ""] };
 
@@ -11,17 +12,28 @@ export async function adminPage(el, db, roles, tab = "overview", q = "") {
     <form id="find"><input name="q" value="${esc(q)}" placeholder="Search ${tab}" aria-label="Search"></form>
     ${tab === "categories" ? `<form id="new"><input name="name" required placeholder="New category name"> <button class="btn">Add category</button></form>` : ""}
     ${tab === "users" && roles.includes("super_admin") ? `<form id="role" class="card"><input name="email" type="email" required placeholder="User email"><select name="role">${["platform_admin", "merchant_support", "moderator", "finance_admin"].map(r => `<option>${r}</option>`).join("")}</select><select name="on"><option value="1">Give role</option><option value="">Remove role</option></select> <button class="btn">Apply</button></form>` : ""}
-    ${error ? `<p>${esc(error)}</p>` : ""}${rows.map(r => `<div class="card"><strong>${esc(r.title)}</strong><br>${esc(r.info)}
-      ${LABEL[tab] && (tab !== "tickets" || r.active) ? `<br><button class="btn alt" data-id="${esc(r.id)}" data-on="${r.active ? "" : "1"}">${LABEL[tab][r.active ? 0 : 1]}</button>` : ""}</div>`).join("") || "<p>Nothing to show.</p>"}</main>`;
+    ${error ? `<p>${esc(error)}</p>` : ""}${tab === "tickets" ? `<p><strong>Note:</strong> Do not close a ticket before the problem is solved. Use “Reply and keep open” until then.</p>${mail ? `<p><a class="btn" href="${esc(mail)}">Email this reply to the user</a></p>` : ""}` : ""}${rows.map(r => `<div class="card"><strong>${esc(r.title)}</strong><br>${esc(r.info)}
+      ${LABEL[tab] && (tab !== "tickets" || r.active) ? `<br><button class="btn alt" data-id="${esc(r.id)}" data-on="${r.active ? "" : "1"}">${LABEL[tab][r.active ? 0 : 1]}</button>` : ""}${tab === "tickets" && r.active ? ` <button class="btn" data-keep="${esc(r.id)}">Reply and keep open</button>` : ""}</div>`).join("") || "<p>Nothing to show.</p>"}</main>`;
   const call = async (fn, args) => { try { ok(await db.rpc(fn, args)); await redraw(); } catch (e) { alert(e.message); } };
   el.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => redraw(b.dataset.tab, ""));
   const on = (id, fn) => { const f = el.querySelector(id); if (f) f.onsubmit = e => { e.preventDefault(); fn(Object.fromEntries(new FormData(f))); }; };
   on("#find", v => redraw(tab, v.q));
   on("#new", v => call("admin_set", { p_tab: "new_category", p_id: v.name, p_on: true }));
   on("#role", v => call("set_role", { p_email: v.email, p_role: v.role, p_on: !!v.on }));
+  const reply = async (b, id, close) => {
+    const note = prompt("Your reply");
+    if (!note || (close && !confirm("Is the problem solved? This closes the ticket."))) return;
+    const to = b.closest(".card").textContent.match(/[^\s·]+@[^\s·]+/)?.[0] ?? "";
+    try {
+      ok(await db.rpc("reply_ticket", { p_id: +id, p_note: note, p_close: close }));
+      mail = `mailto:${to}?subject=${encodeURIComponent("Elevender support, ticket #" + id)}&body=${encodeURIComponent(note)}`;
+      await redraw();
+    } catch (e) { alert(e.message); }
+  };
+  el.querySelectorAll("[data-keep]").forEach(b => b.onclick = () => reply(b, b.dataset.keep, false));
   el.querySelectorAll("[data-id]").forEach(b => b.onclick = () => {
-    const note = tab === "tickets" ? prompt("Your reply") : null;
-    if (tab === "tickets" ? note : confirm(b.textContent + "?")) call("admin_set", { p_tab: tab, p_id: b.dataset.id, p_on: !!b.dataset.on, p_note: note });
+    if (tab === "tickets") return reply(b, b.dataset.id, true);
+    if (confirm(b.textContent + "?")) call("admin_set", { p_tab: tab, p_id: b.dataset.id, p_on: !!b.dataset.on });
   });
 }
 

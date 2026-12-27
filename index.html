@@ -42,6 +42,12 @@ footer{background:var(--navy);color:#fff}
 .card+.card{border-top-color:var(--green)}
 .form.card{border-top-color:var(--amber)}
 @media(prefers-reduced-motion:reduce){.btn{transition:none}}
+main,section,.card,form{min-width:0;max-width:100%}
+.card,main p{overflow-wrap:anywhere}
+input,select,textarea{max-width:100%;min-width:0}
+img{max-width:100%}
+.grid{grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}
+.form{max-width:440px}
 </style>
 </head>
 <body>
