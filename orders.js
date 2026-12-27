@@ -66,8 +66,8 @@ export async function ordersPage(el, db, user, selling) {
     const actions = selling ? NEXT[o.status] || [] : o.status === "Pending" ? ["Cancelled"] : [];
     const phone = selling ? o.phone : o.stores.phone;
     return `<div class="card"><h3>Order #${o.id}: ${esc(o.status)}</h3><p>${new Date(o.created_at).toLocaleString()}<br>${selling ? `${esc(o.name)}, ${esc(o.location)}<br>${esc(o.instructions)}` : esc(o.stores.name)}</p>
-      <ul>${o.order_items.map(i => `<li>${i.qty} × ${esc(i.name)} ${esc(i.variation)} at ${i.price}</li>`).join("")}</ul>
-      <p>Total: ${esc(o.currency)} ${o.total}${o.delivery_fee == null ? " plus delivery (to be agreed)" : ""}<br>${o.payment === "cod" ? "Cash on Delivery" : "Direct payment to merchant"}${o.reason ? `<br>Reason: ${esc(o.reason)}` : ""}</p>
+      <ul>${o.order_items.map(i => `<li>${i.qty} × ${esc(i.name)} ${esc(i.variation)} at ${Number(i.price).toLocaleString()}</li>`).join("")}</ul>
+      <p>Total: ${esc(o.currency)} ${Number(o.total).toLocaleString()}${o.delivery_fee == null ? " plus delivery (to be agreed)" : ""}<br>${o.payment === "cod" ? "Cash on Delivery" : "Direct payment to merchant"}${o.reason ? `<br>Reason: ${esc(o.reason)}` : ""}</p>
       <p><a href="tel:${esc(phone)}">Call ${selling ? "shopper" : "merchant"}</a></p>
       ${actions.map(a => `<button class="btn alt" data-id="${o.id}" data-to="${a}">${a === "Cancelled" ? "Cancel order" : "Mark " + a}</button> `).join("")}</div>`;
   }).join("") || "<p>No orders yet.</p>"}</main>`;
