@@ -65,7 +65,7 @@ export async function ordersPage(el, db, user, selling) {
   el.innerHTML = `<main><h1>${selling ? "Orders received" : "My orders"}</h1><p><button class="btn alt" id="refresh">Refresh</button></p>${list.map(o => {
     const actions = selling ? NEXT[o.status] || [] : o.status === "Pending" ? ["Cancelled"] : [];
     const phone = selling ? o.phone : o.stores.phone;
-    return `<div class="card"><h3>Order #${o.id}: ${esc(o.status)}</h3><p>${new Date(o.created_at).toLocaleString()}<br>${selling ? `${esc(o.name)}, ${esc(o.location)}<br>${esc(o.instructions)}` : esc(o.stores.name)}</p>
+    return `<div class="card"><h3>Order #${o.id}: ${esc(o.status)}</h3><p>${when(o.created_at)}<br>${selling ? `${esc(o.name)}, ${esc(o.location)}<br>${esc(o.instructions)}` : esc(o.stores.name)}</p>
       <ul>${o.order_items.map(i => `<li>${i.qty} × ${esc(i.name)} ${esc(i.variation)} at ${Number(i.price).toLocaleString()}</li>`).join("")}</ul>
       <p>Total: ${esc(o.currency)} ${Number(o.total).toLocaleString()}${o.delivery_fee == null ? " plus delivery (to be agreed)" : ""}<br>${o.payment === "cod" ? "Cash on Delivery" : "Direct payment to merchant"}${o.reason ? `<br>Reason: ${esc(o.reason)}` : ""}</p>
       <p><a href="tel:${esc(phone)}">Call ${selling ? "shopper" : "merchant"}</a></p>
@@ -75,9 +75,9 @@ export async function ordersPage(el, db, user, selling) {
   el.querySelector("#refresh").onclick = redraw;
   el.querySelectorAll("[data-to]").forEach(b => b.onclick = async () => {
     const to = b.dataset.to;
-    const reason = to === "Rejected" ? prompt("Why are you rejecting this order?") : null;
+    const reason = to === "Rejected" ? await askText("Why are you rejecting this order?") : null;
     if (to === "Rejected" && !reason) return;
-    if (to === "Cancelled" && !confirm("Cancel this order?")) return;
+    if (to === "Cancelled" && !(await ask("Cancel this order?"))) return;
     try { ok(await db.rpc("set_order_status", { p_order: +b.dataset.id, p_status: to, p_reason: reason })); await redraw(); }
     catch (err) { alert(err.message); }
   });

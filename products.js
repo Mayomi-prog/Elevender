@@ -61,7 +61,7 @@ export async function manage(el, db, user) {
       `<p class="card">${esc(p.name)}: ${p.sale_price ?? p.price}, stock ${p.stock}${p.available ? "" : ", hidden"}<br><a href="#product/${p.id}">View</a> <button class="btn alt" data-edit="${p.id}">Edit</button> <button class="btn alt" data-del="${p.id}">Delete</button></p>`).join("");
     items.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => { edit(list.find(p => p.id == b.dataset.edit)); form.scrollIntoView(); });
     items.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
-      if (!confirm("Delete this product?")) return;
+      if (!(await ask("Delete this product?"))) return;
       try { ok(await db.from("products").delete().eq("id", b.dataset.del)); await manage(el, db, user); }
       catch (err) { alert(err.message); }
     });

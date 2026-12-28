@@ -1,12 +1,17 @@
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const ok = ({ data, error }) => { if (error) throw error; return data; };
-let mail = "";
+let mail = "", last = "overview";
 const TABS = ["overview", "users", "stores", "products", "orders", "tickets", "categories", "countries", "log"];
 const LABEL = { users: ["Suspend", "Reactivate"], stores: ["Suspend", "Reactivate"], products: ["Remove", "Restore"], categories: ["Disable", "Enable"], countries: ["Disable", "Enable"], tickets: ["Reply and resolve", ""] };
 
-export async function adminPage(el, db, roles, tab = "overview", q = "") {
+export async function adminPage(el, db, roles, tab = last, q = "") {
+  last = tab;
   let rows, error;
   try { rows = ok(await db.rpc("admin_data", { p_tab: tab, p_q: q })); } catch (e) { rows = []; error = e.message; }
+  if (tab === "tickets") {
+    const times = (await db.rpc("ticket_times")).data ?? [];
+    rows = rows.map(r => ({ ...r, title: `${r.title} · ${when(times.find(t => t.id == r.id)?.created_at)}` }));
+  }
   const redraw = (t = tab, s = q) => adminPage(el, db, roles, t, s);
   el.innerHTML = `<main><h1>Admin</h1><p>${TABS.map(t => `<button class="btn ${t === tab ? "" : "alt"}" data-tab="${t}">${t}</button>`).join(" ")}</p>
     <form id="find"><input name="q" value="${esc(q)}" placeholder="Search ${tab}" aria-label="Search"></form>
@@ -21,19 +26,19 @@ export async function adminPage(el, db, roles, tab = "overview", q = "") {
   on("#new", v => call("admin_set", { p_tab: "new_category", p_id: v.name, p_on: true }));
   on("#role", v => call("set_role", { p_email: v.email, p_role: v.role, p_on: !!v.on }));
   const reply = async (b, id, close) => {
-    const note = prompt("Your reply");
-    if (!note || (close && !confirm("Is the problem solved? This closes the ticket."))) return;
+    const note = await askText("Your reply");
+    if (!note || (close && !(await ask("Is the problem solved? This closes the ticket.")))) return;
     const to = b.closest(".card").textContent.match(/[^\s·]+@[^\s·]+/)?.[0] ?? "";
     try {
-      ok(await db.rpc("reply_ticket", { p_id: +id, p_note: note, p_close: close }));
+      ok(await db.rpc("reply_ticket", { p_id: +id, p_note: `${note} (${when(Date.now())})`, p_close: close }));
       mail = `mailto:${to}?subject=${encodeURIComponent("Elevender support, ticket #" + id)}&body=${encodeURIComponent(note)}`;
       await redraw();
     } catch (e) { alert(e.message); }
   };
   el.querySelectorAll("[data-keep]").forEach(b => b.onclick = () => reply(b, b.dataset.keep, false));
-  el.querySelectorAll("[data-id]").forEach(b => b.onclick = () => {
+  el.querySelectorAll("[data-id]").forEach(b => b.onclick = async () => {
     if (tab === "tickets") return reply(b, b.dataset.id, true);
-    if (confirm(b.textContent + "?")) call("admin_set", { p_tab: tab, p_id: b.dataset.id, p_on: !!b.dataset.on });
+    if (await ask(b.textContent + "?")) call("admin_set", { p_tab: tab, p_id: b.dataset.id, p_on: !!b.dataset.on });
   });
 }
 
@@ -42,7 +47,7 @@ export async function helpPage(el, db, user) {
   el.innerHTML = `<main><h1>Help and complaints</h1><form class="card">
     <label>Problem<select name="topic">${["Fraud", "Fake product", "Non-delivery", "Wrong description", "Abusive merchant", "Abusive shopper", "Account problem", "Subscription problem"].map(t => `<option>${t}</option>`).join("")}</select></label>
     <label>What happened? Include order or store names.<textarea name="message" rows="4" required maxlength="2000"></textarea></label><button class="btn">Send</button></form>
-    ${list.map(t => `<div class="card">#${t.id} ${esc(t.topic)}: <strong>${t.status}</strong><br>${esc(t.message)}${t.reply ? `<br><strong>Reply:</strong> ${esc(t.reply)}` : ""}</div>`).join("")}</main>`;
+    ${list.map(t => `<div class="card">#${t.id} ${esc(t.topic)}, ${when(t.created_at)}: <strong>${t.status}</strong><br>${esc(t.message)}${t.reply ? `<br><strong>Reply:</strong> ${esc(t.reply)}` : ""}</div>`).join("")}</main>`;
   el.querySelector("form").onsubmit = async e => {
     e.preventDefault();
     try { ok(await db.from("tickets").insert(Object.fromEntries(new FormData(e.target)))); await helpPage(el, db, user); }

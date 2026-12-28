@@ -34,8 +34,8 @@ export async function subscriptionPage(el, db, user) {
       ${i.status === "unpaid" ? `<br><button class="btn alt" data-ref="${i.id}">Send payment reference</button>` : ""}</div>`).join("") || "<p>No invoices.</p>"}</main>`;
   const redraw = () => subscriptionPage(el, db, user);
   el.querySelectorAll("[data-plan]").forEach(b => b.onclick = () => act(el, () => db.rpc("request_plan", { p_plan: b.dataset.plan, p_months: +b.dataset.months }), redraw));
-  el.querySelectorAll("[data-ref]").forEach(b => b.onclick = () => {
-    const ref = prompt("Enter the transaction number of your payment");
+  el.querySelectorAll("[data-ref]").forEach(b => b.onclick = async () => {
+    const ref = await askText("Enter the transaction number of your payment");
     if (ref) act(el, () => db.rpc("submit_reference", { p_invoice: +b.dataset.ref, p_ref: ref }), redraw);
   });
 }
@@ -59,8 +59,8 @@ export async function billingAdmin(el, db) {
     const id = f.dataset.id;
     act(el, () => id === "billing" ? db.from("billing").update(row).eq("id", 1) : db.from("plans").update(row).eq("id", id), async () => { await redraw(); alert("Saved."); });
   });
-  el.querySelectorAll("[data-pay]").forEach(b => b.onclick = () => {
-    if (confirm(b.dataset.ok ? "Have you checked that the money arrived?" : "Void this invoice?"))
+  el.querySelectorAll("[data-pay]").forEach(b => b.onclick = async () => {
+    if (await ask(b.dataset.ok ? "Have you checked that the money arrived?" : "Void this invoice?"))
       act(el, () => db.rpc("decide_invoice", { p_invoice: +b.dataset.pay, p_paid: !!b.dataset.ok }), redraw);
   });
 }

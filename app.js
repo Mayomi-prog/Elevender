@@ -17,6 +17,8 @@ import { legalPage } from "./legal.js";
 
 import { reviews } from "./reviews.js";
 
+import { live } from "./ui.js";
+
 const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const app = document.getElementById("app");
 const nav = document.getElementById("nav");
@@ -149,6 +151,11 @@ function dashboard(role) {
 
 async function render() {
   const page = location.hash.slice(1);
+  live(db, user?.id, async safe => {
+    bell(nav, db).catch(console.error);
+    if (!safe || !/^#(orders|sales|help|alerts|admin|billing|subscription|explore|product\/|store\/)/.test(location.hash)) return;
+    const y = scrollY; await render(); scrollTo(0, y);
+  });
   nav.innerHTML = `<a href="#explore">Explore</a><a href="#cart">Cart</a>` + (user
     ? `<a href="#home">Home</a><a href="#help">Help</a>${roles.some(r => ["super_admin", "platform_admin", "moderator", "merchant_support"].includes(r)) ? `<a href="#admin">Admin</a>` : ""}${roles.some(r => r === "super_admin" || r === "finance_admin") ? `<a href="#billing">Billing</a>` : ""}<a href="#roles">Sell or shop</a><button class="btn alt" id="out">Log out</button>`
     : `<a href="#login">Log in</a><a class="btn" href="#signup">Sign up</a>`);

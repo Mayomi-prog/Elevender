@@ -19,7 +19,7 @@ export async function reviews(el, db, id, user, roles) {
     const v = Object.fromEntries(new FormData(form));
     act(() => db.rpc("add_review", { p_product: +id, p_rating: +v.rating, p_comment: v.comment }));
   };
-  box.querySelectorAll("[data-review]").forEach(b => b.onclick = () => {
-    if (confirm("Remove this review?")) act(() => db.from("reviews").delete().eq("id", b.dataset.review));
+  box.querySelectorAll("[data-review]").forEach(b => b.onclick = async () => {
+    if (await ask("Remove this review?")) act(() => db.from("reviews").delete().eq("id", b.dataset.review));
   });
 }
