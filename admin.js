@@ -5,6 +5,8 @@ const TABS = ["overview", "users", "stores", "products", "orders", "tickets", "c
 const LABEL = { users: ["Suspend", "Reactivate"], stores: ["Suspend", "Reactivate"], products: ["Remove", "Restore"], categories: ["Disable", "Enable"], countries: ["Disable", "Enable"], tickets: ["Reply and resolve", ""] };
 
 export async function adminPage(el, db, roles, tab = last, q = "") {
+  tab = window.adminTab || tab;
+  window.adminTab = null;
   last = tab;
   let rows, error;
   try { rows = ok(await db.rpc("admin_data", { p_tab: tab, p_q: q })); } catch (e) { rows = []; error = e.message; }

@@ -3,8 +3,16 @@ dialog{border:0;border-radius:16px;padding:16px;width:min(92vw,420px);max-height
 #toasts{position:fixed;top:12px;left:12px;right:12px;z-index:50}.toast{background:#101C35;color:#fff;border-left:5px solid #19A77A;border-radius:10px;padding:12px;margin:0 auto 8px;max-width:420px}</style>`);
 document.body.insertAdjacentHTML("beforeend", `<div id="toasts" popover="manual" role="status" style="border:0;background:none;padding:0;margin:0;width:auto;bottom:auto"></div>`);
 const toasts = document.getElementById("toasts");
-export function toast(text) {
+window.openAlert = link => {
+  if (link === "admin") window.adminTab = "tickets";
+  if (location.hash === "#" + link) dispatchEvent(new HashChangeEvent("hashchange")); else location.hash = link;
+};
+addEventListener("click", e => {
+  if (e.target.closest?.('a[href^="#"]')?.hash === location.hash && location.hash) dispatchEvent(new HashChangeEvent("hashchange"));
+});
+export function toast(text, link) {
   const t = Object.assign(document.createElement("div"), { className: "toast", textContent: text });
+  if (typeof link === "string") t.onclick = () => openAlert(link);
   toasts.append(t); toasts.showPopover?.();
   setTimeout(() => { t.remove(); if (!toasts.children.length) toasts.hidePopover?.(); }, 5000);
 }
@@ -40,7 +48,7 @@ function enhance(select) {
 }
 new MutationObserver(() => document.querySelectorAll("select").forEach(enhance)).observe(document.body, { childList: true, subtree: true });
 
-let dirty = false, channel, current, timer;
+let dirty = false, channel, current, timer, poll;
 addEventListener("input", () => dirty = true);
 addEventListener("change", () => dirty = true);
 addEventListener("submit", () => dirty = false, true);
@@ -51,12 +59,29 @@ export function live(db, userId, refresh) {
   current = userId;
   if (channel) db.removeChannel(channel);
   channel = null;
+  clearInterval(poll);
   if (!userId) return;
   const changed = () => {
     clearTimeout(timer);
     timer = setTimeout(() => refresh(!dirty && !document.querySelector("dialog[open]") && !document.activeElement?.matches("input,textarea")), 500);
   };
-  channel = db.channel("live").on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications" }, p => { toast(p.new.message); changed(); });
+  let seen = null;
+  const check = async () => {
+    if (document.hidden || current !== userId) return;
+    const { data } = await db.from("notifications").select("id,message,link").order("id", { ascending: false }).limit(5);
+    if (!data) return;
+    const fresh = seen === null ? [] : data.filter(n => n.id > seen);
+    seen = Math.max(seen ?? 0, ...data.map(n => n.id));
+    fresh.forEach(n => toast(n.message, n.link));
+    if (fresh.length) changed();
+  };
+  check();
+  poll = setInterval(check, 8000);
+  db.auth.getSession().then(({ data: auth }) => {
+  if (current !== userId) return;
+  db.realtime.setAuth(auth.session?.access_token);
+  channel = db.channel("live").on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications" }, check);
   ["orders", "tickets", "stores", "products", "invoices", "subscriptions", "reviews"].forEach(table => channel.on("postgres_changes", { event: "*", schema: "public", table }, changed));
   channel.subscribe();
+  });
 }

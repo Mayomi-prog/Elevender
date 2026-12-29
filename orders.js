@@ -32,8 +32,8 @@ export async function cartPage(el, db, user, profile) {
     const s = items[0].p.stores, cur = esc(s.countries?.currency);
     const sum = items.reduce((t, i) => t + i.qty * i.p.effective_price, 0);
     return `<form class="card" data-store="${store}"><h2>${esc(s.name)}</h2>
-      ${items.map(i => `<p>${esc(i.p.name)} ${esc(i.variation)}<br>${cur} ${i.p.effective_price} × <input type="number" min="1" max="${i.p.stock}" value="${i.qty}" data-qty="${i.n}" aria-label="Quantity" style="width:90px"> <button type="button" class="btn alt" data-remove="${i.n}">Remove</button></p>`).join("")}
-      <p>Items: ${cur} ${sum.toFixed(2)}<br>Delivery: ${s.delivery_fee == null ? "to be agreed with the merchant" : `${cur} ${s.delivery_fee}`}<br><strong>Total: ${cur} ${(sum + Number(s.delivery_fee || 0)).toFixed(2)}</strong><br>Areas: ${esc(s.delivery_areas)}. Time: ${esc(s.delivery_time || "ask the merchant")}</p>
+      ${items.map(i => `<p>${esc(i.p.name)} ${esc(i.variation)}<br>${cur} ${Number(i.p.effective_price).toLocaleString()} × <input type="number" min="1" max="${i.p.stock}" value="${i.qty}" data-qty="${i.n}" aria-label="Quantity" style="width:90px"> <button type="button" class="btn alt" data-remove="${i.n}">Remove</button></p>`).join("")}
+      <p>Items: ${cur} <span data-sum>${sum.toLocaleString()}</span><br>Delivery: ${s.delivery_fee == null ? "to be agreed with the merchant" : `${cur} ${s.delivery_fee}`}<br><strong>Total: ${cur} <span data-total>${(sum + Number(s.delivery_fee || 0)).toLocaleString()}</span></strong><br>Areas: ${esc(s.delivery_areas)}. Time: ${esc(s.delivery_time || "ask the merchant")}</p>
       ${input("Your name", "name", profile?.full_name)}${input("Contact number", "phone", profile?.phone)}${input("Delivery location", "location")}
       <label>Instructions (optional)<textarea name="instructions" rows="2" maxlength="500"></textarea></label>
       <label>Payment to the merchant<select name="payment"><option value="cod">Cash on Delivery</option><option value="direct">Direct payment (arrange with merchant)</option></select></label>
@@ -41,7 +41,14 @@ export async function cartPage(el, db, user, profile) {
   }).join("") || "<p>Your cart is empty. <a href='#explore'>Explore products</a></p>"}</main>`;
   const redraw = () => cartPage(el, db, user, profile);
   el.querySelectorAll("[data-remove]").forEach(b => b.onclick = () => { cart.splice(+b.dataset.remove, 1); write(cart); redraw(); });
-  el.querySelectorAll("[data-qty]").forEach(q => q.onchange = () => { cart[q.dataset.qty].qty = Math.max(1, Math.floor(+q.value) || 1); write(cart); redraw(); });
+  el.querySelectorAll("[data-qty]").forEach(q => q.oninput = () => {
+    const f = q.closest("form"), items = groups[f.dataset.store], item = items.find(i => i.n == q.dataset.qty);
+    item.qty = cart[item.n].qty = Math.max(1, Math.floor(+q.value) || 1);
+    write(cart);
+    const sum = items.reduce((t, i) => t + i.qty * i.p.effective_price, 0);
+    f.querySelector("[data-sum]").textContent = sum.toLocaleString();
+    f.querySelector("[data-total]").textContent = (sum + Number(items[0].p.stores.delivery_fee || 0)).toLocaleString();
+  });
   el.querySelectorAll("form").forEach(f => f.onsubmit = async e => {
     e.preventDefault();
     if (!user) return void (location.hash = "login");
