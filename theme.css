@@ -1,0 +1,46 @@
+body{background:#f4f6fb;font-size:15px}
+h1{font-size:1.6rem;margin:4px 0 12px}h2{font-size:1.15rem}
+header{position:sticky;top:0;z-index:20;flex-wrap:nowrap;justify-content:flex-start;padding-top:10px;padding-bottom:10px}
+header nav{margin-left:auto;flex-wrap:nowrap}
+header .btn{padding:7px 14px}
+.hero h1{font-size:clamp(2.2rem,8vw,4rem)}
+.ib{position:relative;display:inline-flex;background:none;border:0;color:inherit;padding:6px;cursor:pointer}
+[data-n]::after{content:attr(data-n);position:absolute;top:-2px;right:-2px;background:#e5383b;color:#fff;font:700 10px/16px sans-serif;min-width:16px;border-radius:8px;text-align:center}
+#mode{display:block;color:#F4A62A;font-size:.75rem;line-height:1}
+body.app{padding-bottom:72px}body.app footer{display:none}
+main{padding-top:14px;padding-left:max(14px,calc(50% - 540px));padding-right:max(14px,calc(50% - 540px))}
+.card,.card+.card,.form.card{border:1px solid #e6eaf3;border-radius:14px;box-shadow:0 4px 14px #101c350d;padding:16px;margin-bottom:10px}
+.btn{padding:10px 16px}
+#tabs{position:fixed;bottom:0;left:0;right:0;z-index:20;display:flex;background:#fff;border-top:1px solid #e3e8f0;padding:6px 0 max(6px,env(safe-area-inset-bottom))}
+#tabs>*{flex:1;display:flex;flex-direction:column;align-items:center;font:600 11px Figtree,sans-serif;color:#718096;text-decoration:none;background:none;border:0}
+#tabs .on{color:#1677E8}
+#drawer{margin:0;width:270px;height:100%;max-height:100%;border-radius:0}
+#drawer a,.menu a,.menu button{display:flex;gap:12px;align-items:center;width:100%;padding:13px 6px;border:0;border-bottom:1px solid #eef1f7;background:none;font:600 15px Figtree,sans-serif;color:#172033;text-decoration:none}
+.menu b{margin-left:auto;background:#e5383b;color:#fff;border-radius:10px;padding:0 8px;font-size:12px}
+.grid.products{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:700px){.grid.products{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}}
+.pcard,.card+.pcard{display:flex;flex-direction:column;gap:8px;padding:8px;margin:0;position:relative}
+.pcard a{text-decoration:none;flex:1;font-size:14px;line-height:1.35}
+.pcard img,.noimg{display:block;width:100%;aspect-ratio:1;height:auto;object-fit:cover;border-radius:10px;background:#eef1f7}
+.pcard strong{color:#1677E8;font-size:15px}.pcard s{color:#718096;font-size:12px}
+.pcard .btn{padding:8px;font-size:13px}.pcard .btn:disabled{background:#a0aec0}
+.off{position:absolute;top:14px;left:14px;background:#1677E8;color:#fff;border-radius:20px;padding:1px 8px;font-size:11px;font-weight:700}
+.banner{background:linear-gradient(120deg,#101C35,#1457b8);color:#fff;border-radius:16px;padding:20px;margin:12px 0}
+.banner h2{font-size:1.5rem;margin:0}.banner b{color:#F4A62A}.banner .btn{background:#F4A62A;color:#101C35}
+.tiles{display:flex;gap:8px;overflow-x:auto}
+.tiles button{flex:0 0 82px;background:#fff;border:1px solid #e6eaf3;border-radius:12px;padding:10px 4px;font:600 11px Figtree,sans-serif;color:#172033}
+.tiles span{display:block;font-size:28px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#ffffff26;border-radius:16px;overflow:hidden;margin:10px 0}
+.stats div{background:#101C35;color:#fff;padding:14px;text-align:center;font-size:12px}.stats strong{display:block;font-size:1.1rem}
+.avatar{width:54px;height:54px;border-radius:12px;object-fit:cover;background:#eef1f7}
+.row{display:flex;gap:12px;align-items:center;text-decoration:none}
+.banner+.cover,img.cover{border-radius:14px}
+img.pic{display:block;margin:-40px 0 0 14px;border:4px solid #fff;position:relative;background:#fff}
+main p:has([data-tab]){display:flex;gap:6px;overflow-x:auto;white-space:nowrap}
+header{gap:6px;padding-left:max(10px,calc(50% - 540px));padding-right:max(10px,calc(50% - 540px))}
+header nav{gap:6px}header .logo{position:relative;font-size:1.05rem}
+#mode{position:absolute;left:42px;bottom:-9px}
+#tabs>*{position:relative}#tabs [data-n]::after{right:22%}
+.grid img.cover{height:auto;aspect-ratio:1}
+.grid.products img{aspect-ratio:1}
+div.cover{height:120px;margin:0;border-radius:14px}
