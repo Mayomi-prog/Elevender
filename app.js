@@ -19,6 +19,9 @@ import { reviews } from "./reviews.js";
 
 import { live } from "./ui.js";
 
+import { shell } from "./shell.js";
+import { shopperHome, merchantHome, accountPage } from "./home.js";
+
 const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const app = document.getElementById("app");
 const nav = document.getElementById("nav");
@@ -137,31 +140,16 @@ function rolePage() {
   app.querySelectorAll("[data-role]").forEach(b => b.onclick = () => choose(b.dataset.role).catch(e => say(e.message)));
 }
 
-function dashboard(role) {
-  const other = role === "merchant" ? "shopper" : "merchant";
-  const label = other === "shopper" ? "Switch to Shopping" : roles.includes("merchant") ? "Switch to Merchant Dashboard" : "Become a Merchant";
-  app.innerHTML = `<main><h1>${role === "merchant" ? "Merchant" : "Shopper"} dashboard</h1>
-    <div class="card"><p>Welcome, ${esc(profile.full_name)}.</p>
-    <button class="btn" id="switch">${label}</button><p class="msg" role="status"></p></div><p><a class="btn" href="#${role === "merchant" ? "products" : "explore"}">${role === "merchant" ? "My products" : "Explore products"}</a> <a class="btn alt" href="#${role === "merchant" ? "sales" : "orders"}">${role === "merchant" ? "Orders received" : "My orders"}</a></p><p id="sub"></p><div id="area">Loading…</div></main>`;
-  const area = app.querySelector("#area");
-  if (role === "merchant") expiryNotice(app.querySelector("#sub"), db, user).catch(console.error);
-  (role === "merchant" ? storeForm(area, db, user) : storeList(area, db)).catch(e => area.textContent = e.message);
-  app.querySelector("#switch").onclick = () => choose(other).catch(e => say(e.message));
-}
-
 async function render() {
   const page = location.hash.slice(1);
   live(db, user?.id, async safe => {
     bell(nav, db).catch(console.error);
-    if (!safe || !/^#(orders|sales|help|alerts|admin|billing|subscription|explore|product\/|store\/)/.test(location.hash)) return;
+    if (!safe || !/^#(orders|sales|help|alerts|admin|billing|subscription|explore|shopper|merchant|product\/|store\/)/.test(location.hash)) return;
     const y = scrollY; await render(); scrollTo(0, y);
   });
-  nav.innerHTML = `<a href="#explore">Explore</a><a href="#cart">Cart</a>` + (user
-    ? `<a href="#home">Home</a><a href="#help">Help</a>${roles.some(r => ["super_admin", "platform_admin", "moderator", "merchant_support"].includes(r)) ? `<a href="#admin">Admin</a>` : ""}${roles.some(r => r === "super_admin" || r === "finance_admin") ? `<a href="#billing">Billing</a>` : ""}<a href="#roles">Sell or shop</a><button class="btn alt" id="out">Log out</button>`
-    : `<a href="#login">Log in</a><a class="btn" href="#signup">Sign up</a>`);
+  const logout = async () => { await db.auth.signOut(); await load(null); go("home"); };
+  shell(nav, { user, roles, page, logout, choose: r => choose(r).catch(e => alert(e.message)) });
   if (user) bell(nav, db).catch(console.error);
-  const out = document.getElementById("out");
-  if (out) out.onclick = async () => { await db.auth.signOut(); await load(null); go("home"); };
   try {
     if (recovering) return reset();
     if (page === "terms" || page === "privacy")
@@ -189,6 +177,13 @@ async function render() {
       if (!user) return go("login");
       return await alertsPage(app, db);
     }
+    if (page === "account" || page === "mystore") {
+      if (!user) return go("login");
+      if (page === "account") return accountPage(app, user, profile, logout);
+      if (!roles.includes("merchant") || profile.status !== "active") return go("roles");
+      app.innerHTML = `<main><div id="area">Loading…</div></main>`;
+      return await storeForm(app.querySelector("#area"), db, user);
+    }
     if (page === "cart") return await cartPage(app, db, user, profile);
     if (page === "orders" || page === "sales") {
       if (!user) return go("login");
@@ -201,12 +196,15 @@ async function render() {
     }
     if (user && (page === "signup" || page === "login"))
       return location.replace(roles.includes("merchant") ? "#merchant" : roles.includes("shopper") ? "#shopper" : "#roles");
+    if (user && (page === "" || page === "home"))
+      return location.replace(roles.includes("merchant") ? "#merchant" : roles.includes("shopper") ? "#shopper" : "#roles");
     if (page === "signup") return await signup();
     if (page === "login") return login();
     if (["roles", "merchant", "shopper"].includes(page)) {
       if (!user) return go("login");
       if (profile.status !== "active") return void (app.innerHTML = `<main><h1>This account is ${esc(profile.status)}</h1><p>Contact support for help.</p></main>`);
-      return page !== "roles" && roles.includes(page) ? dashboard(page) : rolePage();
+      if (page === "roles" || !roles.includes(page)) return rolePage();
+      return await (page === "merchant" ? merchantHome(app, db, user) : shopperHome(app, db));
     }
     await landing();
   } catch (err) {

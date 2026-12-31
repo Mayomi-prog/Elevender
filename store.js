@@ -75,11 +75,10 @@ export async function publicStore(el, db, slug) {
   if (!s) return void (el.innerHTML = "<main><h1>Store not found</h1></main>");
   const line = (label, v) => v === null || v === "" ? "" : `<p><strong>${label}:</strong> ${esc(v)}</p>`;
   el.innerHTML = `<main>${s.published ? "" : "<p><strong>Preview: only you can see this.</strong></p>"}
-    ${s.cover_path ? `<img class="cover" alt="" src="${esc(url(db, s.cover_path))}">` : ""}
-    ${s.logo_path ? `<img class="pic" alt="${esc(s.name)} logo" src="${esc(url(db, s.logo_path))}">` : ""}
-    <h1>${esc(s.name)}</h1><p>${esc(s.description)}</p>
-    <div class="card">${line("Category", s.categories?.name)}${line("Location", [s.address, s.city, s.countries?.name].filter(Boolean).join(", "))}
-    ${line("Phone", s.phone)}${line("Email", s.email)}${line("Hours", s.hours)}</div>
-    <h2>Delivery by the merchant</h2>${line("Areas", s.delivery_areas)}${line("Fee", s.delivery_fee === null ? "" : `${s.countries?.currency ?? ""} ${s.delivery_fee}`)}
-    ${line("Time", s.delivery_time)}${line("Policy", s.delivery_policy)}</main>`;
+    ${s.cover_path ? `<img class="cover" alt="" src="${esc(url(db, s.cover_path))}">` : `<div class="cover banner"></div>`}
+    <img class="pic" alt="" src="${s.logo_path ? esc(url(db, s.logo_path)) : "icon.png"}">
+    <h1>${esc(s.name)}</h1><p>${esc([s.categories?.name, s.city, s.countries?.name].filter(Boolean).join(" · "))}</p><p>${esc(s.description)}</p>
+    ${s.phone ? `<p><a class="btn" href="tel:${esc(s.phone)}">Call store</a></p>` : ""}
+    <details class="card"><summary>Delivery and store information</summary>${line("Address", s.address)}${line("Phone", s.phone)}${line("Email", s.email)}${line("Hours", s.hours)}
+    ${line("Delivery areas", s.delivery_areas)}${line("Delivery fee", s.delivery_fee === null ? "" : `${s.countries?.currency ?? ""} ${s.delivery_fee}`)}${line("Delivery time", s.delivery_time)}${line("Policy", s.delivery_policy)}</details></main>`;
 }

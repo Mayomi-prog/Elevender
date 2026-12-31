@@ -5,15 +5,15 @@ const ok = ({ data, error }) => { if (error) throw error; return data; };
 const SEL = "*, stores!inner(slug,name,published,suspended,country_code,delivery_areas,delivery_fee,delivery_time,countries(currency))";
 const src = (db, p) => esc(db.storage.from("store-images").getPublicUrl(p).data.publicUrl);
 const money = p => `${esc(p.stores.countries?.currency)} ${p.sale_price != null ? `<s>${p.price}</s> <strong>${p.sale_price}</strong>` : `<strong>${p.price}</strong>`}`;
-const card = (db, p) => `<a class="card" href="#product/${p.id}">${p.images[0] ? `<img class="cover" alt="" src="${src(db, p.images[0])}">` : ""}<br>${esc(p.name)}<br>${money(p)}<br><small>${esc(p.stores.name)}${p.stock ? "" : " · Out of stock"}</small></a>`;
-const grid = (db, list) => list.length ? `<div class="grid">${list.map(p => card(db, p)).join("")}</div>` : "<p>No products found.</p>";
+const card = (db, p) => `<div class="card pcard"><a href="#product/${p.id}">${p.images[0] ? `<img alt="" loading="lazy" src="${src(db, p.images[0])}">` : `<span class="noimg"></span>`}${p.sale_price != null ? `<span class="off">-${Math.round(100 - p.sale_price / p.price * 100)}%</span>` : ""}${esc(p.name)}<br>${money(p)}<br><small>${esc(p.stores.name)}</small></a><button class="btn" data-add="${p.id}" data-stock="${p.stock}" data-opt="${p.variations ? 1 : ""}" ${p.stock ? "" : "disabled"}>${p.stock ? (p.variations ? "Choose options" : "Add to Cart") : "Out of stock"}</button></div>`;
+const grid = (db, list) => list.length ? `<div class="grid products">${list.map(p => card(db, p)).join("")}</div>` : "<p>No products found.</p>";
 const visible = db => db.from("products").select(SEL).eq("available", true).eq("removed", false).eq("stores.published", true).eq("stores.suspended", false);
 const cats = async db => ok(await db.from("categories").select("id,name").order("id"));
 const options = (list, value, key = "id") => list.map(o => `<option value="${esc(o[key])}" ${o[key] == value ? "selected" : ""}>${esc(o.name)}</option>`).join("");
 
 export async function manage(el, db, user) {
   const store = ok(await db.from("stores").select("id").eq("owner_id", user.id).maybeSingle());
-  if (!store) return void (el.innerHTML = `<main><p>Save your store first. <a href="#merchant">Go to My store</a></p></main>`);
+  if (!store) return void (el.innerHTML = `<main><p>Save your store first. <a href="#mystore">Go to My store</a></p></main>`);
   const list = ok(await db.from("products").select("*").eq("store_id", store.id).order("created_at", { ascending: false }));
   const categories = await cats(db);
   el.innerHTML = `<main><h1>My products</h1><p><a href="#merchant">Back to dashboard</a></p>
@@ -75,10 +75,10 @@ export async function explore(el, db) {
   const countries = ok(await db.from("countries").select("code,name").order("name"));
   el.innerHTML = `<main><h1>Explore</h1><form>
     <label>Search<input name="q" placeholder="Product name or description"></label>
-    <label>Category<select name="cat"><option value="">All</option>${options(categories)}</select></label>
+    <details><summary>Filters and sorting</summary><label>Category<select name="cat"><option value="">All</option>${options(categories)}</select></label>
     <label>Country<select name="country"><option value="">All</option>${options(countries, null, "code")}</select></label>
     <label>Highest price (choose a country first)<input name="max" type="number" min="0"></label>
-    <label>Sort<select name="sort"><option value="new">Newest</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option></select></label>
+    <label>Sort<select name="sort"><option value="new">Newest</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option></select></label></details>
     <button class="btn">Search</button></form><div id="results"></div></main>`;
   const form = el.querySelector("form"), results = el.querySelector("#results");
   const search = async () => {
@@ -94,7 +94,12 @@ export async function explore(el, db) {
     catch (err) { results.textContent = err.message; }
   };
   form.onsubmit = e => { e.preventDefault(); search(); };
+  if (window.preset) { form.elements.q.value = window.preset.q || ""; form.elements.cat.value = window.preset.cat || ""; window.preset = null; }
   await search();
+}
+
+export async function homeProducts(el, db) {
+  el.innerHTML = grid(db, ok(await visible(db).order("created_at", { ascending: false }).limit(8)));
 }
 
 export async function storeProducts(el, db, slug) {

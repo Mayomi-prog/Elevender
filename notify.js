@@ -1,11 +1,12 @@
+import { icon } from "./shell.js";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 export async function bell(nav, db) {
   nav.querySelector("#bell")?.remove();
-  nav.insertAdjacentHTML("afterbegin", `<a id="bell" href="#alerts">Alerts</a>`);
+  nav.insertAdjacentHTML("afterbegin", `<a id="bell" class="ib" href="#alerts" aria-label="Alerts">${icon("bell")}</a>`);
   const link = nav.querySelector("#bell");
   const { count } = await db.from("notifications").select("id", { count: "exact", head: true }).eq("read", false);
-  if (count) link.textContent = `Alerts (${count})`;
+  if (count) link.dataset.n = count;
 }
 
 export async function alertsPage(el, db) {
@@ -16,5 +17,5 @@ export async function alertsPage(el, db) {
   const unread = data.filter(n => !n.read).map(n => n.id);
   if (unread.length) await db.from("notifications").update({ read: true }).in("id", unread);
   const bellLink = document.getElementById("bell");
-  if (bellLink) bellLink.textContent = "Alerts";
+  if (bellLink) delete bellLink.dataset.n;
 }
