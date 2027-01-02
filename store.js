@@ -22,7 +22,7 @@ export async function storeForm(el, db, user) {
   const area = (label, n) => `<label>${label}<textarea name="${n}" rows="3" maxlength="1000">${esc(s[n])}</textarea></label>`;
   const select = (label, n, list, key) => `<label>${label}<select name="${n}">${list.map(o => `<option value="${esc(o[key])}" ${o[key] == s[n] ? "selected" : ""}>${esc(o.name)}</option>`).join("")}</select></label>`;
   const file = (label, n) => `<label>${label} (JPG, PNG or WebP)<input type="file" name="${n}" accept="image/jpeg,image/png,image/webp"></label>`;
-  el.innerHTML = `<h2>My store</h2>
+  el.innerHTML = `<h2>Store settings</h2>
     <p>${s.suspended ? "Your store is suspended." : s.published ? `Live: <a href="#store/${esc(s.slug)}">view your store</a>` : "Not published yet. Save a draft and continue any time."}</p>
     <form>${input("Store name", "name", "required minlength=2 maxlength=80")}${area("Business description", "description")}
     ${select("Category", "category_id", cats, "id")}${select("Country", "country_code", countries, "code")}

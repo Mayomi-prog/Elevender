@@ -44,3 +44,7 @@ header nav{gap:6px}header .logo{position:relative;font-size:1.05rem}
 .grid img.cover{height:auto;aspect-ratio:1}
 .grid.products img{aspect-ratio:1}
 div.cover{height:120px;margin:0;border-radius:14px}
+main main{padding:0}
+.bars{display:flex;align-items:flex-end;gap:8px;height:150px;margin-top:10px}
+.bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:11px;min-width:0}
+.bars i{width:100%;min-height:2px;background:#1677E8;border-radius:6px 6px 0 0}

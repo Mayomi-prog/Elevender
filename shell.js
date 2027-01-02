@@ -13,32 +13,33 @@ const link = ([href, ic, label]) => `<a href="#${href}" class="${location.hash =
 
 export const menu = () => {
   const has = (...r) => ctx.roles.some(x => r.includes(x));
-  const items = mode === "merchant"
-    ? [["merchant", "home", "Dashboard"], ["sales", "bag", "Orders"], ["products", "box", "Products"], ["mystore", "store", "Store settings"], ["subscription", "cart", "Subscription"]]
-    : [["shopper", "home", "Home"], ["explore", "search", "Explore"], ["cart", "cart", "Cart"], ["orders", "bag", "My orders"]];
-  items.push(["alerts", "bell", "Alerts"], ["help", "user", "Help & support"], ["account", "user", "Account"]);
+  const items = mode === "merchant" ? [["finance", "bag", "Finance"], ["subscription", "cart", "Subscription"]] : [];
+  items.push(["help", "user", "Help & support"]);
   if (has("super_admin", "platform_admin", "moderator", "merchant_support")) items.push(["admin", "box", "Admin"]);
-  if (has("super_admin", "finance_admin")) items.push(["billing", "bag", "Billing"]);
+  if (has("super_admin", "finance_admin")) items.push(["billing", "bag", "Billing"], ["revenue", "bag", "Platform finance"]);
   return items.map(link).join("");
 };
 
 export function shell(nav, options) {
   ctx = options;
   const { user, roles, page, logout, choose } = ctx;
-  if (/^(merchant|sales|products|mystore|subscription)$/.test(page)) mode = "merchant";
+  if (/^(merchant|sales|products|mystore|subscription|finance)$/.test(page)) mode = "merchant";
   else if (/^(shopper|explore|cart|orders|product\/|store\/)/.test(page) || !mode) mode = /^(shopper|explore|cart|orders|product\/|store\/)/.test(page) || !roles.includes("merchant") ? "shopper" : "merchant";
   document.body.classList.toggle("app", !!user);
   document.getElementById("menu")?.remove(); document.getElementById("tabs")?.remove(); document.getElementById("drawer")?.remove(); document.getElementById("mode")?.remove();
   const logo = document.querySelector("header .logo");
   logo.href = user ? `#${mode}` : "#home";
-  if (!user) return void (nav.innerHTML = `<a href="#login">Log in</a><a class="btn" href="#signup">Sign up</a>`);
+  if (!user) {
+    nav.innerHTML = `<a class="ib" href="#cart" data-cart aria-label="Cart">${icon("cart")}</a><a href="#login">Log in</a><a class="btn" href="#signup">Sign up</a>`;
+    return badges();
+  }
   const other = mode === "merchant" ? "shopper" : "merchant";
-  nav.innerHTML = `${mode === "shopper" ? `<a class="ib" href="#cart" data-cart aria-label="Cart">${icon("cart")}</a>` : ""}<button class="btn alt" data-switch>${mode === "merchant" ? "Shop" : "Sell"}</button>`;
+  nav.innerHTML = `<button class="btn alt" data-switch>${mode === "merchant" ? "Shop" : "Sell"}</button>`;
   nav.querySelector("[data-switch]").onclick = () => choose(other);
   logo.insertAdjacentHTML("beforebegin", `<button class="ib" id="menu" aria-label="Menu">${icon("menu")}</button>`);
   if (mode === "merchant") logo.insertAdjacentHTML("beforeend", `<small id="mode">Merchant</small>`);
   document.body.insertAdjacentHTML("beforeend", `<div id="tabs">${(mode === "merchant"
-    ? [["merchant", "home", "Dashboard"], ["sales", "bag", "Orders"], ["products", "box", "Products"], ["mystore", "store", "Store"], ["account", "user", "Account"]]
+    ? [["merchant", "home", "Dashboard"], ["sales", "bag", "Orders"], ["mystore", "store", "My store"], ["account", "user", "Account"]]
     : [["shopper", "home", "Home"], ["explore", "search", "Explore"], ["cart", "cart", "Cart"], ["orders", "bag", "Orders"], ["account", "user", "Account"]]).map(link).join("")}</div><dialog id="drawer">${menu()}<div class="menu"><button data-out>Log out</button></div></dialog>`);
   document.querySelector('#tabs a[href="#cart"]')?.setAttribute("data-cart", "");
   const drawer = document.getElementById("drawer");
@@ -51,10 +52,19 @@ export function shell(nav, options) {
 addEventListener("click", e => {
   const b = e.target.closest?.("[data-add]");
   if (b) {
-    if (b.dataset.opt) return void (location.hash = "product/" + b.dataset.add);
-    const list = cart(), id = +b.dataset.add, item = list.find(i => i.id === id && !i.variation);
-    if (item) item.qty = Math.min(item.qty + 1, +b.dataset.stock); else list.push({ id, qty: 1, variation: "" });
-    try { localStorage.setItem("cart", JSON.stringify(list)); toast("Added to your cart"); } catch { toast("Your browser blocked the cart."); }
+    const add = variation => {
+      const list = cart(), id = +b.dataset.add, item = list.find(i => i.id === id && i.variation === variation);
+      if (item) item.qty = Math.min(item.qty + 1, +b.dataset.stock); else list.push({ id, qty: 1, variation });
+      try { localStorage.setItem("cart", JSON.stringify(list)); toast("Added to your cart"); } catch { toast("Your browser blocked the cart."); }
+      badges();
+    };
+    const options = b.dataset.opt.split(",").map(v => v.trim()).filter(Boolean);
+    if (!options.length) return add("");
+    const d = document.createElement("dialog");
+    d.append("Choose an option");
+    [...options, "Cancel"].forEach((v, i) => d.append(Object.assign(document.createElement("button"), { type: "button", className: "pick", textContent: v, onclick: () => { d.remove(); if (i < options.length) add(v); } })));
+    d.oncancel = () => d.remove();
+    document.body.append(d); d.showModal();
   }
   setTimeout(badges);
 });

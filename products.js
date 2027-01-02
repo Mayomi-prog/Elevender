@@ -5,7 +5,7 @@ const ok = ({ data, error }) => { if (error) throw error; return data; };
 const SEL = "*, stores!inner(slug,name,published,suspended,country_code,delivery_areas,delivery_fee,delivery_time,countries(currency))";
 const src = (db, p) => esc(db.storage.from("store-images").getPublicUrl(p).data.publicUrl);
 const money = p => `${esc(p.stores.countries?.currency)} ${p.sale_price != null ? `<s>${p.price}</s> <strong>${p.sale_price}</strong>` : `<strong>${p.price}</strong>`}`;
-const card = (db, p) => `<div class="card pcard"><a href="#product/${p.id}">${p.images[0] ? `<img alt="" loading="lazy" src="${src(db, p.images[0])}">` : `<span class="noimg"></span>`}${p.sale_price != null ? `<span class="off">-${Math.round(100 - p.sale_price / p.price * 100)}%</span>` : ""}${esc(p.name)}<br>${money(p)}<br><small>${esc(p.stores.name)}</small></a><button class="btn" data-add="${p.id}" data-stock="${p.stock}" data-opt="${p.variations ? 1 : ""}" ${p.stock ? "" : "disabled"}>${p.stock ? (p.variations ? "Choose options" : "Add to Cart") : "Out of stock"}</button></div>`;
+const card = (db, p) => `<div class="card pcard"><a href="#product/${p.id}">${p.images[0] ? `<img alt="" loading="lazy" src="${src(db, p.images[0])}">` : `<span class="noimg"></span>`}${p.sale_price != null ? `<span class="off">-${Math.round(100 - p.sale_price / p.price * 100)}%</span>` : ""}${esc(p.name)}<br>${money(p)}<br><small>${esc(p.stores.name)}</small></a><button class="btn" data-add="${p.id}" data-stock="${p.stock}" data-opt="${esc(p.variations)}" ${p.stock ? "" : "disabled"}>${p.stock ? (p.variations ? "Choose options" : "Add to Cart") : "Out of stock"}</button></div>`;
 const grid = (db, list) => list.length ? `<div class="grid products">${list.map(p => card(db, p)).join("")}</div>` : "<p>No products found.</p>";
 const visible = db => db.from("products").select(SEL).eq("available", true).eq("removed", false).eq("stores.published", true).eq("stores.suspended", false);
 const cats = async db => ok(await db.from("categories").select("id,name").order("id"));
@@ -16,8 +16,8 @@ export async function manage(el, db, user) {
   if (!store) return void (el.innerHTML = `<main><p>Save your store first. <a href="#mystore">Go to My store</a></p></main>`);
   const list = ok(await db.from("products").select("*").eq("store_id", store.id).order("created_at", { ascending: false }));
   const categories = await cats(db);
-  el.innerHTML = `<main><h1>My products</h1><p><a href="#merchant">Back to dashboard</a></p>
-    <form class="card"></form><h2>Inventory (${list.length})</h2><input id="find" placeholder="Search my products" aria-label="Search my products"><div id="items"></div></main>`;
+  el.innerHTML = `<h2>Products (${list.length})</h2><p><button class="btn" id="addp">+ Add product</button></p>
+    <form class="card" hidden></form><input id="find" placeholder="Search my products" aria-label="Search my products"><div id="items" class="grid products"></div>`;
   const form = el.querySelector("form"), items = el.querySelector("#items");
   const edit = (p = {}) => {
     const input = (label, n, extra) => `<label>${label}<input name="${n}" value="${esc(p[n])}" ${extra}></label>`;
@@ -31,8 +31,8 @@ export async function manage(el, db, user) {
       ${input("Variations, separated by commas (size, colour, model)", "variations", "maxlength=300")}
       <label>Photos (up to 5${p.id ? "; choosing new ones replaces the old" : ""})<input type="file" name="photos" multiple accept="image/jpeg,image/png,image/webp"></label>
       <label>Availability<select name="available">${options([{ id: true, name: "Available" }, { id: false, name: "Unavailable (hidden)" }], p.available ?? true)}</select></label>
-      <button class="btn">Save product</button> <button type="button" class="btn alt" id="clear">Clear</button><p class="msg" role="status"></p>`;
-    form.querySelector("#clear").onclick = () => edit();
+      <button class="btn">Save product</button> <button type="button" class="btn alt" id="clear">Cancel</button><p class="msg" role="status"></p>`;
+    form.querySelector("#clear").onclick = () => { form.hidden = true; };
     form.onsubmit = async e => {
       e.preventDefault();
       const data = new FormData(form), msg = form.querySelector(".msg"), button = form.querySelector(".btn");
@@ -58,8 +58,8 @@ export async function manage(el, db, user) {
   };
   const show = (q = "") => {
     items.innerHTML = list.filter(p => p.name.toLowerCase().includes(q.toLowerCase())).map(p =>
-      `<p class="card">${esc(p.name)}: ${p.sale_price ?? p.price}, stock ${p.stock}${p.available ? "" : ", hidden"}<br><a href="#product/${p.id}">View</a> <button class="btn alt" data-edit="${p.id}">Edit</button> <button class="btn alt" data-del="${p.id}">Delete</button></p>`).join("");
-    items.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => { edit(list.find(p => p.id == b.dataset.edit)); form.scrollIntoView(); });
+      `<div class="card pcard">${p.images[0] ? `<img alt="" src="${src(db, p.images[0])}">` : `<span class="noimg"></span>`}<a href="#product/${p.id}">${esc(p.name)}<br><strong>${Number(p.sale_price ?? p.price).toLocaleString()}</strong><br><small>Stock ${p.stock}${p.available ? "" : " · hidden"}</small></a><button class="btn" data-edit="${p.id}">Edit</button><button class="btn alt" data-del="${p.id}">Delete</button></div>`).join("");
+    items.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => { edit(list.find(p => p.id == b.dataset.edit)); form.hidden = false; form.scrollIntoView(); });
     items.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
       if (!(await ask("Delete this product?"))) return;
       try { ok(await db.from("products").delete().eq("id", b.dataset.del)); await manage(el, db, user); }
@@ -68,6 +68,7 @@ export async function manage(el, db, user) {
   };
   el.querySelector("#find").oninput = e => show(e.target.value);
   edit(); show();
+  el.querySelector("#addp").onclick = () => { edit(); form.hidden = false; form.scrollIntoView(); };
 }
 
 export async function explore(el, db) {

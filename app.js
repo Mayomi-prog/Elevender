@@ -22,6 +22,9 @@ import { live } from "./ui.js";
 import { shell } from "./shell.js";
 import { shopperHome, merchantHome, accountPage } from "./home.js";
 
+import { financePage } from "./finance.js";
+import { myStorePage } from "./mystore.js";
+
 const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const app = document.getElementById("app");
 const nav = document.getElementById("nav");
@@ -70,7 +73,7 @@ async function landing() {
   app.innerHTML = `
   <section class="hero"><h1>Elevate your <span>business.</span></h1>
     <p>Open your own shop on Elevender without building a website, or discover merchants and order from them directly.</p>
-    <nav><button class="btn" data-start="merchant">Start Selling</button><button class="btn alt" data-start="shopper">Start Shopping</button></nav>
+    <nav><button class="btn" data-start="merchant">Start Selling</button><button class="btn alt" data-start="shopper">Start Shopping</button><a class="btn" href="#explore">Explore the market</a></nav>
     <div class="address"><label>See your shop’s address<input id="shop" placeholder="Type your shop name"></label><output id="url">${esc(location.host)}/#store/your-shop</output></div>
   </section>
   <section><h2>How it works</h2><ol><li>Create one account.</li><li>Choose to sell or shop. You can do both.</li><li>Merchants list products; shoppers order and pay the merchant directly.</li></ol>
@@ -115,7 +118,9 @@ function login() {
   onSubmit(async v => {
     const { session } = check(await db.auth.signInWithPassword(v));
     await load(session);
-    go(roles.includes("merchant") ? "merchant" : roles.includes("shopper") ? "shopper" : "roles");
+    let saved = false;
+    try { saved = JSON.parse(localStorage.getItem("cart"))?.length > 0; } catch {}
+    go(saved && roles.length ? "cart" : roles.includes("merchant") ? "merchant" : roles.includes("shopper") ? "shopper" : "roles");
   });
   app.querySelector("#forgot").onclick = async () => {
     const email = app.querySelector("[name=email]").value;
@@ -144,7 +149,7 @@ async function render() {
   const page = location.hash.slice(1);
   live(db, user?.id, async safe => {
     bell(nav, db).catch(console.error);
-    if (!safe || !/^#(orders|sales|help|alerts|admin|billing|subscription|explore|shopper|merchant|product\/|store\/)/.test(location.hash)) return;
+    if (!safe || !/^#(orders|sales|help|alerts|admin|billing|subscription|finance|revenue|explore|shopper|merchant|product\/|store\/)/.test(location.hash)) return;
     const y = scrollY; await render(); scrollTo(0, y);
   });
   const logout = async () => { await db.auth.signOut(); await load(null); go("home"); };
@@ -154,6 +159,10 @@ async function render() {
     if (recovering) return reset();
     if (page === "terms" || page === "privacy")
       return legalPage(app, page);
+    if (!user && /^(store|product)\//.test(page)) {
+      alert("Log in or sign up to open stores and products.");
+      return location.replace("#login");
+    }
     if (page.startsWith("store/")) {
       await publicStore(app, db, page.slice(6));
       const main = app.querySelector("main");
@@ -181,8 +190,11 @@ async function render() {
       if (!user) return go("login");
       if (page === "account") return accountPage(app, user, profile, logout);
       if (!roles.includes("merchant") || profile.status !== "active") return go("roles");
-      app.innerHTML = `<main><div id="area">Loading…</div></main>`;
-      return await storeForm(app.querySelector("#area"), db, user);
+      return await myStorePage(app, db, user);
+    }
+    if (page === "finance" || page === "revenue") {
+      if (!user || profile.status !== "active") return go("login");
+      return await financePage(app, db, user, page === "revenue");
     }
     if (page === "cart") return await cartPage(app, db, user, profile);
     if (page === "orders" || page === "sales") {
@@ -192,7 +204,7 @@ async function render() {
     if (page === "explore") return await explore(app, db);
     if (page === "products") {
       if (!user || !roles.includes("merchant") || profile.status !== "active") return go("roles");
-      return await manage(app, db, user);
+      return go("mystore");
     }
     if (user && (page === "signup" || page === "login"))
       return location.replace(roles.includes("merchant") ? "#merchant" : roles.includes("shopper") ? "#shopper" : "#roles");

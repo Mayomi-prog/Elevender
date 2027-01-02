@@ -31,7 +31,7 @@ export async function merchantHome(el, db, user) {
     <div class="stats"><div><strong>${esc(store.countries?.currency)} ${sales.toLocaleString()}</strong>Delivered sales</div><div><strong>${orders.length}</strong>Total orders</div>
     <div><strong>${products.length}</strong>Products</div><div><strong>${ratings.length ? (ratings.reduce((t, r) => t + r.rating, 0) / ratings.length).toFixed(1) + " ★" : "–"}</strong>Rating</div></div>
     <p id="sub"></p><div class="card menu">${menu()}</div></main>`;
-  if (pending) el.querySelector('.menu a[href="#sales"]')?.insertAdjacentHTML("beforeend", `<b>${pending}</b>`);
+  if (pending) { const tab = document.querySelector('#tabs a[href="#sales"]'); if (tab) tab.dataset.n = pending; }
   await expiryNotice(el.querySelector("#sub"), db, user);
 }
 
